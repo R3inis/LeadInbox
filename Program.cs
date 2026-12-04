@@ -151,22 +151,23 @@ class Worker(Channel<int> ch, IServiceScopeFactory sf, IHttpClientFactory hf, IC
             Atbildi TIKAI ar JSON, bez markdown: {"rating":"Karsts|Silts|Auksts","reason":"viens teikums latviski, kāpēc","opener":"viens teikums latviski, ar ko pārdevējs var sākt zvanu, balstoties uz līda mērķi"}
             """;
         var msg = $"Vārds: {l.Name}\nTālrunis: {l.Phone}\nE-pasts: {l.Email}\nUzņēmums: {l.Company}\nNozare: {l.Industry}\nMēneša apgrozījums: {l.Turnover}\nKo vēlas sasniegt: {l.Goal}";
-        var req = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages")
+        var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions")
         {
             Content = new StringContent(JsonSerializer.Serialize(new
             {
-                model = cfg["ANTHROPIC_MODEL"] ?? "claude-haiku-5-5",
-                max_tokens = 400,
-                system = sys,
-                messages = new[] { new { role = "user", content = msg } }
+                model = cfg["OPENAI_MODEL"] ?? "gpt-4o-mini",
+                response_format = new { type = "json_object" },
+                messages = new object[] {
+                    new { role = "system", content = sys },
+                    new { role = "user", content = msg } }
             }), Encoding.UTF8, "application/json")
         };
-        req.Headers.Add("x-api-key", cfg["ANTHROPIC_API_KEY"]);
-        req.Headers.Add("anthropic-version", "2023-06-01");
+        req.Headers.Add("Authorization", "Bearer " + cfg["OPENAI_API_KEY"]);
         var res = await hf.CreateClient().SendAsync(req, ct);
-        res.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-        var text = doc.RootElement.GetProperty("content")[0].GetProperty("text").GetString()!;
+        var body = await res.Content.ReadAsStringAsync(ct);
+        if (!res.IsSuccessStatusCode) throw new Exception($"OpenAI {(int)res.StatusCode}: {U.T(body, 300)}");
+        using var doc = JsonDocument.Parse(body);
+        var text = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()!;
         text = text[text.IndexOf('{')..(text.LastIndexOf('}') + 1)];
         using var j = JsonDocument.Parse(text);
         var rating = j.RootElement.GetProperty("rating").GetString()!;
