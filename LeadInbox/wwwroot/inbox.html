@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="lv"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lead Inbox</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f1;--ink:#14201f;--mut:#566664;--line:#c9d4d2;--acc:#0f6b5c;--hot:#e5484d;--warm:#f5a524;--cold:#4c8dff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px 14px 48px}
+input,select{font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 16px;background:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+#login{display:none;max-width:320px;margin:20vh auto;text-align:center}
+#login input{width:100%;margin:12px 0;text-align:center;letter-spacing:.3em}
+#login button{width:100%}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1 1 180px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:#fff;color:var(--ink);border:1.5px solid var(--line);padding:7px 12px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px;border-left:6px solid var(--line)}
+.card.Karsts{border-color:var(--hot)}.card.Silts{border-color:var(--warm)}.card.Auksts{border-color:var(--cold)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.name{font-weight:600;font-size:1.1rem}
+.badge{font-weight:600;font-size:.9rem}
+.meta{color:var(--mut);font-size:.92rem}
+.timer{color:var(--mut);font-size:.9rem;white-space:nowrap}.timer.late{color:var(--hot);font-weight:600}
+.why{margin:8px 0 2px}.open{color:var(--mut);font-style:italic;margin:0 0 10px}
+.goal{margin:8px 0;white-space:pre-wrap}
+.act{display:flex;gap:8px;margin-top:10px}
+.act a{background:var(--acc);color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:11px 16px}
+.act select{flex:1}
+</style></head><body>
+<div id="login"><h2>Ievadi PIN</h2><input id="pin" type="password" inputmode="numeric" autocomplete="current-password"><button id="go">Ienākt</button><div id="err" role="alert" style="color:#b3261e;margin-top:8px"></div></div>
+<main id="app" style="display:none">
+<div class="bar"><input id="q" type="search" placeholder="Meklēt pēc vārda, uzņēmuma, tālruņa…"><select id="st"><option value="">Visi statusi</option><option>Jauns</option><option>Piezvanīts</option><option>Tikšanās norunāta</option><option>Nav aktuāls</option></select></div>
+<div class="chips" id="chips"></div><div id="list"></div></main>
+<script>
+const S=['Jauns','Piezvanīts','Tikšanās norunāta','Nav aktuāls'];let leads=[],rate='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ago(d){const m=Math.floor((Date.now()-new Date(d))/60000);return m<1?'tikko':m<60?`pirms ${m} min`:m<1440?`pirms ${Math.floor(m/60)} h`:`pirms ${Math.floor(m/1440)} d`}
+async function load(){
+  const r=await fetch('/api/leads');
+  if(r.status===401){$('app').style.display='none';$('login').style.display='block';return false}
+  leads=await r.json();$('login').style.display='none';$('app').style.display='block';render();return true}
+function render(){
+  const q=$('q').value.toLowerCase(),st=$('st').value;
+  $('chips').innerHTML=['','Karsts','Silts','Auksts'].map(x=>`<button class="chip ${rate===x?'on':''}" data-r="${x}">${x||'Visi'}</button>`).join('');
+  const v=leads.filter(l=>(!rate||l.rating===rate)&&(!st||l.status===st)&&(!q||[l.name,l.company,l.phone,l.email,l.industry].join(' ').toLowerCase().includes(q)));
+  $('list').innerHTML=v.length?v.map(l=>{
+    const late=l.status==='Jauns'&&(Date.now()-new Date(l.createdAt))>5*60000;
+    return `<div class="card ${esc(l.rating)}"><div class="top"><span class="name">${esc(l.name)}</span><span class="timer ${late?'late':''}" data-t="${l.createdAt}">${ago(l.createdAt)}</span></div>
+    <div class="meta">${esc(l.company)} · ${esc(l.industry)} · ${esc(l.turnover)}</div>
+    <div class="badge">${l.rating?esc(l.rating):'Vērtē…'}</div>
+    ${l.reason?`<p class="why">${esc(l.reason)}</p>`:''}${l.opener?`<p class="open">„${esc(l.opener)}“</p>`:''}
+    <div class="goal">${esc(l.goal)}</div><div class="meta">${esc(l.email)}</div>
+    <div class="act"><a href="tel:${esc(l.phone.replace(/[^+\d]/g,''))}">Zvanīt</a>
+    <select data-id="${l.id}">${S.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></div></div>`}).join(''):'<p class="meta">Nav neviena līda.</p>'}
+$('chips').onclick=e=>{if(e.target.dataset.r!==undefined){rate=e.target.dataset.r;render()}};
+$('list').onchange=async e=>{const id=e.target.dataset.id;if(!id)return;
+  await fetch(`/api/leads/${id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:e.target.value})});
+  leads.find(l=>l.id==id).status=e.target.value;render()};
+$('q').oninput=render;$('st').onchange=render;
+$('go').onclick=async()=>{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('pin').value})});
+  if(r.ok){$('err').textContent='';load()}else $('err').textContent=r.status===429?'Pārāk daudz mēģinājumu. Mēģini vēlāk.':'Nepareizs PIN.'};
+$('pin').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+setInterval(()=>{if($('app').style.display!=='none'&&!document.activeElement?.dataset?.id)load()},10000);
+setInterval(()=>document.querySelectorAll('.timer').forEach(t=>t.textContent=ago(t.dataset.t)),30000);
+load();
+</script></body></html>

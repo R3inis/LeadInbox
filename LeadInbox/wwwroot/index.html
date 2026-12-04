@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="lv"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pieteikums</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f1;--ink:#14201f;--mut:#566664;--line:#c9d4d2;--acc:#0f6b5c;--err:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 6px}
+p.lead{color:var(--mut);margin:0 0 24px}
+label{display:block;font-weight:600;margin:16px 0 6px}
+input,select,textarea{width:100%;font:inherit;padding:13px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+textarea{min-height:110px;resize:vertical}
+button{width:100%;margin-top:24px;padding:15px;font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:8px}
+button:disabled{opacity:.6}
+.hp{position:absolute;left:-9999px}
+#msg{margin-top:14px;color:var(--err);min-height:1.4em}
+#done{display:none;padding-top:40px}
+</style></head><body><main>
+<form id="f">
+<h1>Pastāsti par savu uzņēmumu</h1>
+<p class="lead">Aizpildi formu, un mēs tev drīz piezvanīsim.</p>
+<label for="name">Vārds</label><input id="name" name="name" autocomplete="name" required>
+<label for="phone">Tālrunis</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+<label for="email">E-pasts</label><input id="email" name="email" type="email" autocomplete="email" required>
+<label for="company">Uzņēmums</label><input id="company" name="company" autocomplete="organization" required>
+<label for="industry">Nozare</label><input id="industry" name="industry" required>
+<label for="turnover">Mēneša apgrozījums</label>
+<select id="turnover" name="turnover" required><option value="">Izvēlies</option>
+<option>līdz 5 000 €</option><option>5 000 – 20 000 €</option><option>20 000 – 100 000 €</option><option>100 000 – 500 000 €</option><option>virs 500 000 €</option></select>
+<label for="goal">Ko vēlies sasniegt?</label><textarea id="goal" name="goal" required></textarea>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button id="btn">Nosūtīt pieteikumu</button><div id="msg" role="alert"></div>
+</form>
+<div id="done"><h1>Paldies, pieteikums saņemts</h1><p class="lead">Mēs drīzumā sazināsimies ar tevi pa tālruni.</p></div>
+</main>
+<script>
+const f=document.getElementById('f');
+f.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const b=document.getElementById('btn'),m=document.getElementById('msg');
+  b.disabled=true;b.textContent='Sūta…';m.textContent='';
+  try{
+    const r=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+    if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Neizdevās nosūtīt. Mēģini vēlreiz.');
+    f.style.display='none';document.getElementById('done').style.display='block';
+  }catch(x){m.textContent=x.message;b.disabled=false;b.textContent='Nosūtīt pieteikumu';}
+});
+</script></body></html>
